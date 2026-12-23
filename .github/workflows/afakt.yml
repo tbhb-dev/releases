@@ -57,8 +57,13 @@ jobs:
           persist-credentials: false
       - name: Build release-list from the pinned commit of afakt
         run: |
+          commit=$(cat afakt-commit)
+          if ! [[ $commit =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::afakt-commit must hold a full 40-digit commit"
+            exit 1
+          fi
           git init -q afakt
-          git -C afakt fetch -q --depth 1 https://github.com/tbhb-dev/afakt "$(cat afakt-commit)"
+          git -C afakt fetch -q --depth 1 https://github.com/tbhb-dev/afakt "$commit"
           git -C afakt checkout -q FETCH_HEAD
           CGO_ENABLED=0 go build -C afakt -trimpath -o "$GITHUB_WORKSPACE/out/release-list" ./cmd/release-list
       - id: upload
