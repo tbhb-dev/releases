@@ -20,7 +20,8 @@ Nothing is published here yet. [`afakt`](https://github.com/tbhb-dev/afakt) come
 
 | Job | Permissions | What it does |
 | --- | --- | --- |
-| `find` | `contents: read` | Decides, checks a new release, and builds `release-list` from the commit in `afakt-commit`. No key. |
+| `find` | `contents: read` | Decides, and checks a new release. Runs cosign and ORAS on what it downloads. No key. |
+| `build` | `contents: read` | Builds `release-list` from the commit in `afakt-commit`, only when there is something to sign. No key. |
 | `sign` | `contents: write`, environment `afakt-list` | Runs `release-list` and `git`, and pushes one commit per change to `published`, never with force. Has the key. |
 | `deploy` | `contents: read`, `pages: write`, `id-token: write` | Deploys `published` to GitHub Pages. No key. |
 

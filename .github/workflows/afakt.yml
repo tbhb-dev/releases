@@ -33,22 +33,43 @@ jobs:
       - uses: oras-project/setup-oras@7aaaa39a92a58d993bf61fb110ec1fe52ce4b965  # v2.0.5
       - id: find
         run: python3 -I scripts/afakt.py find
-      - if: steps.find.outputs.action != 'nothing'
-        name: Build release-list from the pinned commit of afakt
+      - if: steps.find.outputs.action == 'publish'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: release
+          path: out/release/release.json
+          if-no-files-found: error
+
+  # Apart from find, so no action that reads downloaded data can change the
+  # program that gets the key.
+  build:
+    needs: find
+    if: needs.find.outputs.action != 'nothing'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build release-list from the pinned commit of afakt
         run: |
           git init -q afakt
           git -C afakt fetch -q --depth 1 https://github.com/tbhb-dev/afakt "$(cat afakt-commit)"
           git -C afakt checkout -q FETCH_HEAD
           CGO_ENABLED=0 go build -C afakt -trimpath -o "$GITHUB_WORKSPACE/out/release-list" ./cmd/release-list
-      - if: steps.find.outputs.action != 'nothing'
+      - id: upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
-          name: signing
-          path: out/
+          name: release-list
+          path: out/release-list
           if-no-files-found: error
 
   sign:
-    needs: find
+    needs: [find, build]
     if: needs.find.outputs.action != 'nothing'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -59,16 +80,23 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
+      # By ID, so this is the artifact that build uploaded, and in a folder of
+      # its own, so no file from find can land on it.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         with:
-          name: signing
-          path: out
+          artifact-ids: ${{ needs.build.outputs.artifact }}
+          path: out/program
+      - if: needs.find.outputs.action == 'publish'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: release
+          path: out/release
       - name: Sign and push the list
         env:
           RELEASE_LIST_KEY: ${{ secrets.RELEASE_LIST_KEY }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          chmod +x out/release-list
+          chmod +x out/program/release-list
           python3 -I scripts/afakt.py sign
 
   # Every good run deploys, so a failed deployment heals at the next one.

@@ -189,13 +189,13 @@ def sign(remote, reviewed, new_release, program):
 
 def main(step):
     remote, reviewed = os.environ["LIST_REMOTE"], Path("root").resolve()
-    new_release = Path("out/release.json")
+    new_release = Path("out/release/release.json")
     if step == "find":
         action, deploy = find(remote, reviewed, new_release, dt.datetime.now(dt.timezone.utc))
         with open(os.environ["GITHUB_OUTPUT"], "a") as output:
             output.write(f"action={action}\ndeploy={str(deploy).lower()}\n")
     elif step == "sign":
-        sign(remote, reviewed, new_release, str(Path("out/release-list").resolve()))
+        sign(remote, reviewed, new_release, str(Path("out/program/release-list").resolve()))
     else:
         sys.exit("usage: afakt.py find|sign")
 
