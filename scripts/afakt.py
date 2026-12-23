@@ -55,7 +55,10 @@ def listed(folder):
 
 
 def roots(folder):
-    return {int(path.name.split(".")[0]): path for path in folder.glob("*.root.json")}
+    """The files named <number>.root.json, by number."""
+    found = ((re.fullmatch(r"([1-9][0-9]*)\.root\.json", path.name), path)
+             for path in folder.glob("*.root.json"))
+    return {int(match[1]): path for match, path in found if match}
 
 
 def pending(published, reviewed):

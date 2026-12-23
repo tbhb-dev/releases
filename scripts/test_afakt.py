@@ -124,6 +124,17 @@ class Branch(unittest.TestCase):
         with self.assertRaises(SystemExit):
             self.sign()
 
+    def test_other_names_in_root_are_ignored(self):
+        self.first()
+        before = self.git("rev-parse", "published")
+        for name in ("old", "2.bak", "02"):
+            self.root(name)
+        self.assertEqual(afakt.pending(self.reviewed, self.reviewed), [])
+        self.root(2)
+        self.sign()
+        self.assertEqual(self.git("log", "--format=%s", f"{before.strip()}..published"),
+                         "chore: take 2.root.json\n")
+
     def test_find(self):
         output, run = self.temp / "out/release.json", afakt.run
 
