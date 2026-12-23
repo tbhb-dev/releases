@@ -24,7 +24,7 @@ Nothing is published here yet. [`afakt`](https://github.com/tbhb-dev/afakt) come
 | `sign` | `contents: write`, environment `afakt-list` | Runs `release-list` and `git`, and pushes one commit per change to `published`, never with force. Has the key. |
 | `deploy` | `contents: read`, `pages: write`, `id-token: write` | Deploys `published` to GitHub Pages. No key. |
 
-A run that fails shows as failed, and pushes nothing. A newest release that fails a check also stops renewals, so the list expires a day after its last signature.
+A run that fails shows as failed. A `sign` job that fails pushes nothing. A newest release that fails a check also stops renewals, so the list expires a day after its last signature.
 
 ## When was the list last renewed?
 
