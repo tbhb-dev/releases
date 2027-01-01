@@ -232,6 +232,13 @@ class Branch(unittest.TestCase):
             self.assertEqual(lists.find(AWERK, self.remote, self.reviewed, output, SIGNED), ("nothing", False))
         self.assertFalse(output.exists())
 
+    def test_pages_checkout_is_inside_one_shared_deploy_lock(self):
+        for product in (AFAKT, AWERK):
+            workflow = DATA.parents[1] / ".github/workflows" / f"{product.name}.yml"
+            deploy = workflow.read_text().split("\n  deploy:\n")[1]
+            self.assertRegex(deploy, r"(?s)concurrency:\s+group: releases-pages\s+"
+                                    r"cancel-in-progress: false\s+steps:.*ref: published.*upload-pages-artifact")
+
 
 if __name__ == "__main__":
     unittest.main()
