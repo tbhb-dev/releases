@@ -1,45 +1,48 @@
 # releases
 
-The signed lists of tbhb-dev releases, which programs read to find and check their newest version.
+The signed lists of tbhb-dev releases use [The Update Framework](https://theupdateframework.io/) (TUF). Programs read the lists to find and check their newest version.
 
-Nothing is published here yet. [`afakt`](https://github.com/tbhb-dev/afakt) comes first, at `https://releases.tbhb.dev/afakt`, in the format of [The Update Framework](https://theupdateframework.io/) (TUF).
+| Product | List | Reviewed roots | Signing environment | Signer pin | First publication tag |
+| --- | --- | --- | --- | --- | --- |
+| [afakt](https://github.com/tbhb-dev/afakt) | [releases.tbhb.dev/afakt](https://releases.tbhb.dev/afakt) | `root/N.root.json` | `afakt-list` | `afakt-commit` | `published-started` |
+| [awerk](https://github.com/tbhb-dev/awerk) | [releases.tbhb.dev/awerk](https://releases.tbhb.dev/awerk) | `root/awerk/N.root.json` | `awerk-list` | `awerk-commit` | `published-started-awerk` |
 
 ## What is signed by what
 
 | Files | Signed by |
 | --- | --- |
-| `root/N.root.json` on `main`, copied to `afakt/metadata/` on `published` | The root key, which never enters this repository or its workflows. It names the online key. |
-| `timestamp.json`, `N.snapshot.json`, `N.targets.json` and `N.dev.json` in `afakt/metadata/` | The online key, `RELEASE_LIST_KEY` in the environment `afakt-list` |
-| `afakt/targets/dev/` | Nothing itself: `N.dev.json` records the length and digest of each file |
-| The bundles that the list points to, on `ghcr.io` | cosign, as `release.yml` of `tbhb-dev/afakt` on `main`. The workflow checks all four before it lists them. |
-| The Git tags of afakt | That workflow's tag key. Their signature isn't checked here. |
+| Reviewed roots on `main`, copied to each product's `metadata/` on `published` | The product's offline root key, which names its online key. |
+| `timestamp.json`, `N.snapshot.json`, `N.targets.json` and `N.dev.json` in `metadata/` | `RELEASE_LIST_KEY` in the product's signing environment. |
+| Release descriptors under `targets/dev/` | `N.dev.json` authenticates each descriptor's length and digest. |
+| The bundles the list points to in GHCR | Keyless cosign from the product's `release.yml` on `main`. The workflow checks the bundle for every listed platform against the release commit. |
+| Git release tags | The product's release workflow. For awerk, a tag must carry a signature. The bundle checks establish build identity. |
 
-## The workflow
+## The workflows
 
-`.github/workflows/afakt.yml` runs every 15 minutes, and by hand. It publishes a newer finished release, or renews a list whose timestamp is more than six hours old, or does nothing. [`scripts/release_list.py`](scripts/release_list.py) makes those decisions.
+The afakt workflow runs every 15 minutes and the awerk workflow runs every five minutes. Both can also run by hand. They publish a newer finished release, renew a list whose timestamp is more than six hours old, or do nothing. [`scripts/release_list.py`](scripts/release_list.py) makes those decisions. Awerk publishes the `dev` channel and waits for both a reviewed first root and a signed release tag before it signs or deploys. Its list covers `darwin_arm64`, `linux_amd64` and `windows_amd64`. The publisher verifies each archive's signature without unpacking it. Awerk's packer and updater decide which programs it contains.
 
 | Job | Permissions | What it does |
 | --- | --- | --- |
-| `find` | `contents: read` | Decides, and checks a new release. Runs cosign and ORAS on what it downloads. No key. |
-| `build` | `contents: read` | Builds `release-list` from the commit in `afakt-commit`, only when there is something to sign. No key. |
-| `sign` | `contents: write`, environment `afakt-list` | Runs `release-list` and `git`, and pushes one commit per change to `published`, never with force. Has the key. |
-| `deploy` | `contents: read`, `pages: write`, `id-token: write` | Deploys `published` to GitHub Pages. No key. |
+| `find` | `contents: read` | Checks the tags and verifies a new release with cosign and ORAS. |
+| `build` | `contents: read` | Builds the pinned signer when there is something to sign. |
+| `sign` | `contents: write` | Runs `release-list` for afakt or `awerk-release list` for awerk with that product's key, and pushes to `published`. |
+| `deploy` | `contents: read`, `pages: write`, `id-token: write` | Holds a lock shared by both workflows from checkout of the current `published` head through GitHub Pages deployment. |
 
-A run that fails shows as failed. A `sign` job that fails pushes nothing. A newest release that fails a check also stops renewals, so the list expires a day after its last signature.
+Each signer updates its own directory on `published`. A rejected push retries from the new head when another publication moved the branch. Signing failures leave the branch unchanged. A release that fails verification also stops renewals, so the list expires a day after its last signature.
 
-## When was the list last renewed?
+## When was a list last renewed?
 
 ```sh
 git fetch origin published
-git log -1 --format='%cI %s' origin/published
+git log -1 --format='%cI %s' origin/published -- awerk/metadata/timestamp.json
 ```
 
-A timestamp expires a day after it was signed. `expires` in `https://releases.tbhb.dev/afakt/metadata/timestamp.json` shows what is deployed.
+Use `afakt/metadata/timestamp.json` for afakt. A timestamp expires a day after it was signed. The timestamp at the product's list URL under `metadata/timestamp.json` shows the deployed expiry in `signed.expires`.
 
 ## Changes by hand
 
-- **A new root file** goes to `root/N.root.json` on `main` through a reviewed pull request. The next run signs the list again and commits both together. When it replaces the online key, change `RELEASE_LIST_KEY` too: runs fail until both are in place.
-- **New afakt code** reaches the key only through a reviewed change of `afakt-commit`.
-- **`published` is the only record of the list.** Never fill it from the website: an old copy rewinds the list. The first run also tags `published-started`, so a lost branch is an error until someone restores it.
+- Add a new root in the product's reviewed root directory on `main` through a pull request. The next signing run commits the new root and metadata together. When the root replaces the online key, update the product's `RELEASE_LIST_KEY` too.
+- Change a signer's commit pin through a reviewed pull request. The signer is the only program that receives the online key.
+- Restore a lost list from the history of `published`. Its first publication tag records that the list already exists. A copy from the website may rewind metadata that readers have already seen.
 
 Run the tests with `python3 -m unittest discover -s scripts`.
