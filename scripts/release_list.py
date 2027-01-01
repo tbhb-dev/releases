@@ -9,7 +9,6 @@ import re
 import shutil
 import subprocess
 import sys
-import tarfile
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -24,7 +23,7 @@ class Product:
     root: str
     started: str
     signer: tuple[str, ...]
-    platforms: dict[str, tuple[str, ...] | None]
+    platforms: tuple[str, ...]
     require_signed_tag: bool = False
 
     @property
@@ -43,20 +42,18 @@ class Product:
         return f"{self.name}-{platform}.tar.gz"
 
 
-AWERK_PROGRAMS = ("awerk", "awerk-server", "awerk-worker", "awerkup")
 PRODUCTS = {
-    "afakt": Product("afakt", "root", "published-started", ("release-list",), {
-        # afakt verifies the signed archives as a whole.
-        "linux_amd64": None,
-        "linux_arm64": None,
-        "darwin_arm64": None,
-        "windows_amd64": None,
-    }),
-    "awerk": Product("awerk", "root/awerk", "published-started-awerk", ("awerk-release", "list"), {
-        "darwin_arm64": AWERK_PROGRAMS,
-        "linux_amd64": AWERK_PROGRAMS,
-        "windows_amd64": ("awerk-worker",),
-    }, require_signed_tag=True),
+    "afakt": Product("afakt", "root", "published-started", ("release-list",), (
+        "linux_amd64",
+        "linux_arm64",
+        "darwin_arm64",
+        "windows_amd64",
+    )),
+    "awerk": Product("awerk", "root/awerk", "published-started-awerk", ("awerk-release", "list"), (
+        "darwin_arm64",
+        "linux_amd64",
+        "windows_amd64",
+    ), require_signed_tag=True),
 }
 
 # Only the peeled line of an annotated tag, as a signed tag is, ends in ^{}.
@@ -153,20 +150,12 @@ def fetch(product, tag, commit, count, pulled):
     """Pull the tag's bundles by digest, check each one and describe them."""
     artifact = run("oras", "resolve", f"{product.bundle}:{tag.replace('+', '_')}").strip()
     run("oras", "pull", "--output", str(pulled), f"{product.bundle}@{artifact}")
-    for platform, programs in product.platforms.items():
+    for platform in product.platforms:
         bundle = str(pulled / product.archive(platform))
         # The workflow's commit ties the bundle to this tag, not to an older one.
         run("cosign", "verify-blob", "--bundle", bundle + ".sigstore.json",
             "--certificate-identity", product.identity, "--certificate-oidc-issuer", ISSUER,
             "--certificate-github-workflow-sha", commit, bundle)
-        if programs is not None:
-            suffix = ".exe" if platform.startswith("windows_") else ""
-            expected = sorted(["LICENSE", *(name + suffix for name in programs)])
-            with tarfile.open(bundle, "r:gz") as archive:
-                members = archive.getmembers()
-            if not all(member.isfile() for member in members) or sorted(
-                    member.name for member in members) != expected:
-                sys.exit(f"{product.archive(platform)} must carry {', '.join(expected)}")
     return release(product, tag, commit, count, artifact, pulled)
 
 

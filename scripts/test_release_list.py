@@ -19,6 +19,15 @@ HOUR = dt.timedelta(hours=1)
 FAKE = '#!/bin/sh\n[ "$RELEASE_LIST_KEY" = good ] || exit 1\n[ "$1" != list ] || shift\necho "$@" >> "$3/metadata/timestamp.json"\n'
 
 
+def setUpModule():
+    # Hooks export repository paths that would redirect even git init and push.
+    clean = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    clean.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+    env = mock.patch.dict(os.environ, clean, clear=True)
+    env.start()
+    unittest.addModuleCleanup(env.stop)
+
+
 class Decisions(unittest.TestCase):
     def test_newest_finished_release_by_commit_count(self):
         self.assertEqual(lists.candidates(TAGS)[0], (1898, "v0.1.0-dev.1898+4fea927", NEWEST))
@@ -38,6 +47,18 @@ class Decisions(unittest.TestCase):
             got = lists.decide(1898, count, SIGNED, rotate, SIGNED + age * HOUR)
             self.assertEqual(got, want, (count, age, rotate))
 
+    def test_awerk_verifies_each_archive_without_unpacking_it(self):
+        platforms = ("darwin_arm64", "linux_amd64", "windows_amd64")
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(lists, "run") as run:
+            run.return_value = "sha256:abc"
+            archives = [Path(folder, AWERK.archive(platform)) for platform in platforms]
+            for archive in archives:
+                archive.write_bytes(b"opaque bytes")
+            found = lists.fetch(AWERK, "v0.1.0-dev.1898+4fea927", NEWEST, 1898, Path(folder))
+        self.assertEqual(set(found["platforms"]), set(platforms))
+        verified = [call.args[-1] for call in run.call_args_list if call.args[:2] == ("cosign", "verify-blob")]
+        self.assertCountEqual(verified, [str(archive) for archive in archives])
+
     def test_release_describes_the_pulled_files(self):
         with tempfile.TemporaryDirectory() as temp:
             for platform in AFAKT.platforms:
@@ -54,8 +75,7 @@ class Branch(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
-        env = mock.patch.dict(os.environ, {"GIT_CONFIG_GLOBAL": os.devnull,
-                              "GIT_CONFIG_NOSYSTEM": "1", "RELEASE_LIST_KEY": "good"})
+        env = mock.patch.dict(os.environ, {"RELEASE_LIST_KEY": "good"})
         env.start()
         self.addCleanup(env.stop)
         self.temp = Path(temp.name)

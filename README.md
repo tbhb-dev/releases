@@ -19,7 +19,7 @@ The signed lists of tbhb-dev releases use [The Update Framework](https://theupda
 
 ## The workflows
 
-The afakt workflow runs every 15 minutes and the awerk workflow runs every five minutes. Both can also run by hand. They publish a newer finished release, renew a list whose timestamp is more than six hours old, or do nothing. [`scripts/release_list.py`](scripts/release_list.py) makes those decisions. Awerk publishes the `dev` channel and waits for both a reviewed first root and a signed release tag before it signs or deploys. Its list covers `darwin_arm64`, `linux_amd64` and `windows_amd64`. On Windows the bundle contains only the worker and the license.
+The afakt workflow runs every 15 minutes and the awerk workflow runs every five minutes. Both can also run by hand. They publish a newer finished release, renew a list whose timestamp is more than six hours old, or do nothing. [`scripts/release_list.py`](scripts/release_list.py) makes those decisions. Awerk publishes the `dev` channel and waits for both a reviewed first root and a signed release tag before it signs or deploys. Its list covers `darwin_arm64`, `linux_amd64` and `windows_amd64`. The publisher verifies each archive's signature without unpacking it. Awerk's packer and updater decide which programs it contains.
 
 | Job | Permissions | What it does |
 | --- | --- | --- |
