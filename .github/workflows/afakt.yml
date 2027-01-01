@@ -32,7 +32,7 @@ jobs:
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab  # v4.1.4
       - uses: oras-project/setup-oras@7aaaa39a92a58d993bf61fb110ec1fe52ce4b965  # v2.0.5
       - id: find
-        run: python3 -I scripts/afakt.py find
+        run: python3 -I scripts/release_list.py afakt find
       - if: steps.find.outputs.action == 'publish'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
@@ -102,7 +102,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           chmod +x out/program/release-list
-          python3 -I scripts/afakt.py sign
+          python3 -I scripts/release_list.py afakt sign
 
   # Every good run deploys, so a failed deployment heals at the next one.
   deploy:
@@ -117,6 +117,10 @@ jobs:
       pages: write
       id-token: write
     environment: github-pages
+    # Take the lock before checking out the current head of published.
+    concurrency:
+      group: releases-pages
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:

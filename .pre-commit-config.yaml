@@ -1,0 +1,15 @@
+repos:
+  - repo: local
+    hooks:
+      - id: unit-tests
+        name: Python unit tests
+        entry: python3 -m unittest discover -s scripts -v
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: actionlint
+        name: Lint GitHub Actions workflows
+        entry: actionlint
+        language: system
+        pass_filenames: false
+        always_run: true
