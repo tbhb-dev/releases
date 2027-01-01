@@ -16,7 +16,7 @@ Nothing is published here yet. [`afakt`](https://github.com/tbhb-dev/afakt) come
 
 ## The workflow
 
-`.github/workflows/afakt.yml` runs every 15 minutes, and by hand. It publishes a newer finished release, or renews a list whose timestamp is more than six hours old, or does nothing. [`scripts/afakt.py`](scripts/afakt.py) makes those decisions.
+`.github/workflows/afakt.yml` runs every 15 minutes, and by hand. It publishes a newer finished release, or renews a list whose timestamp is more than six hours old, or does nothing. [`scripts/release_list.py`](scripts/release_list.py) makes those decisions.
 
 | Job | Permissions | What it does |
 | --- | --- | --- |
